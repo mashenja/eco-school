@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Калькулятор оптимального озеленения школьной территории">
+  <title>ЭкоШкола — калькулятор озеленения</title>
+  <style>
+    :root{--green:#246b45;--mint:#eaf5ed;--ink:#203329;--muted:#66756b;--line:#dce8df;--white:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f5f8f5;color:var(--ink);line-height:1.55}
+    header{background:linear-gradient(120deg,#174d35,#38865a);color:white;padding:48px 20px}
+    .wrap{max-width:1100px;margin:auto;padding:0 20px}
+    header h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin:0 0 14px}
+    header p{max-width:720px;margin:0;color:#e1f1e5;font-size:1.08rem}
+    main{padding:30px 0 60px}
+    .panel,.result-card{background:white;border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:20px;box-shadow:0 5px 20px #173c2410}
+    h2{margin:0 0 18px;font-size:1.45rem}
+    h3{margin:0 0 10px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    label{display:block;font-weight:600;font-size:.94rem;margin-bottom:6px}
+    input,select{width:100%;padding:12px;border:1px solid #cbd9ce;border-radius:9px;font-size:1rem;background:#fff;color:var(--ink)}
+    input:focus,select:focus{outline:2px solid #8fc5a0;border-color:var(--green)}
+    small,.hint{color:var(--muted);font-size:.86rem}
+    .field{min-width:0}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+    button{border:0;border-radius:10px;padding:13px 20px;font-size:1rem;font-weight:700;cursor:pointer}
+    .primary{background:var(--green);color:white}
+    .secondary{background:var(--mint);color:var(--green)}
+    button:hover{filter:brightness(.96)}
+    .results{display:none}
+    .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .metric{background:var(--mint);padding:16px;border-radius:12px}
+    .metric span{display:block;color:var(--muted);font-size:.88rem}
+    .metric strong{display:block;font-size:1.55rem;color:var(--green);margin-top:5px}
+    .status{padding:14px 16px;border-radius:10px;background:#fff6df;margin:16px 0}
+    .status.ok{background:#e8f5eb}
+    .bar{height:18px;background:#edf1ed;border-radius:20px;overflow:hidden;margin:10px 0 5px}
+    .bar>div{height:100%;background:#48a66a;width:0;transition:width .3s}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}
+    th{background:#f3f8f4}
+    .note{font-size:.9rem;color:var(--muted)}
+    .plan{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .zone{padding:16px;border-radius:12px;background:#eef6ef;border:1px solid #d6e8d9}
+    footer{padding:24px 20px;background:#eaf1eb;color:#53645a;font-size:.88rem}
+    a{color:var(--green)}
+    @media(max-width:700px){.grid,.plan{grid-template-columns:1fr}.metrics{grid-template-columns:1fr}.panel,.result-card{padding:18px}header{padding:36px 0}}
+    @media print{header{padding:20px}.panel,.actions,footer{display:none!important}.results{display:block!important}.result-card{box-shadow:none;break-inside:avoid}body{background:white}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ЭкоШкола 🌿</h1>
+    <p>Планирование школьного озеленения: площадь зеленых зон, примерное количество растений и предварительная смета.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="panel">
+    <h2>1. Данные о школьной территории</h2>
+    <p class="hint">Введите площади в квадратных метрах. Указывайте фактические площади по плану участка.</p>
+    <div class="grid">
+      <div class="field"><label for="total">Общая площадь школьного участка, м²</label><input id="total" type="number" min="1" value="12000"></div>
+      <div class="field"><label for="building">Площадь застройки (здания), м²</label><input id="building" type="number" min="0" value="1800"></div>
+      <div class="field"><label for="sports">Площадь физкультурно-спортивных площадок, м²</label><input id="sports" type="number" min="0" value="2200"></div>
+      <div class="field"><label for="existing">Уже озеленено на подходящих участках, м²</label><input id="existing" type="number" min="0" value="2500"></div>
+      <div class="field"><label for="region">Регион / климатическая зона</label><input id="region" type="text" placeholder="Например: Московская область"></div>
+      <div class="field"><label for="students">Количество учащихся (необязательно)</label><input id="students" type="number" min="0" value="600"></div>
+      <div class="field"><label for="budget">Бюджет проекта, ₽ (необязательно)</label><input id="budget" type="number" min="0" value="500000"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>2. Цены для расчета сметы</h2>
+    <p class="hint">Цены примерные. Замените их на предложения питомников и подрядчиков вашего региона.</p>
+    <div class="grid">
+      <div class="field"><label for="treePrice">Одно дерево, ₽</label><input id="treePrice" type="number" min="0" value="3500"></div>
+      <div class="field"><label for="shrubPrice">Один кустарник, ₽</label><input id="shrubPrice" type="number" min="0" value="650"></div>
+      <div class="field"><label for="flowerPrice">Один цветочный саженец, ₽</label><input id="flowerPrice" type="number" min="0" value="180"></div>
+      <div class="field"><label for="soilPrice">Подготовка почвы и материалы, ₽/м²</label><input id="soilPrice" type="number" min="0" value="180"></div>
+      <div class="field"><label for="workPrice">Посадочные работы, ₽/м²</label><input id="workPrice" type="number" min="0" value="120"></div>
+    </div>
+    <div class="actions"><button class="primary" onclick="calculate()">Рассчитать проект</button><button class="secondary" onclick="window.print()">Печать / сохранить в PDF</button><button class="secondary" onclick="resetForm()">Сбросить</button></div>
+  </section>
+
+  <section class="results" id="results" aria-live="polite">
+    <div class="result-card">
+      <h2>3. Результаты расчета</h2>
+      <div class="metrics">
+        <div class="metric"><span>Свободная площадь участка</span><strong id="freeArea">—</strong></div>
+        <div class="metric"><span>Расчетная целевая площадь озеленения</span><strong id="targetArea">—</strong></div>
+        <div class="metric"><span>Нужно добавить озеленения</span><strong id="needArea">—</strong></div>
+      </div>
+      <div id="status" class="status"></div>
+      <label>Доля озеленения свободной территории по введенным данным</label>
+      <div class="bar"><div id="progress"></div></div>
+      <p class="note" id="progressText"></p>
+    </div>
+
+    <div class="result-card">
+      <h2>4. Предварительный план посадок</h2>
+      <p class="note">Для демонстрационной модели новая площадь распределяется так: 20% — зоны деревьев, 25% — кустарники, 10% — цветники, 45% — газон/низкорослые зеленые покрытия. Количество рассчитано по условным посадочным модулям, а не является нормативом плотности.</p>
+      <div class="plan">
+        <div class="zone"><h3>🌳 Деревья</h3><strong id="trees">—</strong><p class="note">Условно 1 дерево на 25 м² зоны деревьев.</p></div>
+        <div class="zone"><h3>🌿 Кустарники</h3><strong id="shrubs">—</strong><p class="note">Условно 1 кустарник на 2 м² зоны кустарников.</p></div>
+        <div class="zone"><h3>🌼 Цветники</h3><strong id="flowers">—</strong><p class="note">Условно 4 саженца на 1 м² цветника.</p></div>
+        <div class="zone"><h3>🍀 Газон / зеленое покрытие</h3><strong id="lawn">—</strong><p class="note">Площадь покрытия, м².</p></div>
+      </div>
+      <p class="note">Подбор конкретных пород зависит от климата, освещенности, почвы, аллергенности, токсичности частей растений и расстояний до зданий, дорожек, коммуникаций и площадок. Не сажайте растения только по этому эскизу.</p>
+    </div>
+
+    <div class="result-card">
+      <h2>5. Предварительная смета</h2>
+      <table>
+        <thead><tr><th>Статья расходов</th><th>Расчет</th><th>Стоимость</th></tr></thead>
+        <tbody>
+          <tr><td>Деревья</td><td id="treeCalc">—</td><td id="treeCost">—</td></tr>
+          <tr><td>Кустарники</td><td id="shrubCalc">—</td><td id="shrubCost">—</td></tr>
+          <tr><td>Цветочные саженцы</td><td id="flowerCalc">—</td><td id="flowerCost">—</td></tr>
+          <tr><td>Подготовка почвы и материалы</td><td id="soilCalc">—</td><td id="soilCost">—</td></tr>
+          <tr><td>Посадочные работы</td><td id="workCalc">—</td><td id="workCost">—</td></tr>
+          <tr><th colspan="2">ИТОГО</th><th id="totalCost">—</th></tr>
+        </tbody>
+      </table>
+      <p id="budgetStatus" class="status"></p>
+    </div>
+
+    <div class="result-card">
+      <h2>6. Нормативные ориентиры и проверка</h2>
+      <ul>
+        <li>В расчетной модели используется ориентир: озеленение не менее 50% площади территории, свободной от застройки и физкультурно-спортивных площадок. Для конкретного объекта необходимо проверить применимую редакцию санитарных правил и возможные предусмотренные ими исключения.</li>
+        <li>Нельзя размещать ядовитые плодоносящие деревья и кустарники на школьной территории; также необходимо исключать травмоопасные и потенциально аллергенные решения с учетом действующих требований и условий участка.</li>
+        <li>План посадок должен учитывать расстояния до зданий, дорожек, спортивных и игровых площадок, подземных коммуникаций, обзорность и освещенность.</li>
+        <li>Итоговую схему и перечень видов растений следует согласовать с ответственным за территорию специалистом и проверить по действующим федеральным, региональным и муниципальным требованиям.</li>
+      </ul>
+      <p class="note">Нормативная основа для проверки: СП 2.4.2.4283-26 (санитарные требования к организациям воспитания и обучения), методические рекомендации МР 2.4.0380-25, а также применимые положения СП 251.1325800.2016 и региональные правила благоустройства. Сайт не является заключением о соответствии нормам.</p>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">Учебная проектная модель «ЭкоШкола». Все расчеты предварительные; цены и посадочные модули можно изменить под конкретный проект.</div></footer>
+
+<script>
+  const ids = ['total','building','sports','existing','region','students','budget','treePrice','shrubPrice','flowerPrice','soilPrice','workPrice'];
+  const num = id => Math.max(0, Number(document.getElementById(id).value) || 0);
+  const fmt = n => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n);
+  const rub = n => new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(n);
+
+  function calculate(){
+    const total=num('total'), building=num('building'), sports=num('sports'), existing=num('existing');
+    if(total<=0){alert('Введите общую площадь участка больше нуля.');return;}
+    if(building+sports>total){alert('Сумма площади застройки и спортивных площадок не может превышать общую площадь участка.');return;}
+    const free=total-building-sports;
+    const target=free*0.50;
+    const newArea=Math.max(0,target-existing);
+    const treeZone=newArea*.20, shrubZone=newArea*.25, flowerZone=newArea*.10, lawn=newArea*.45;
+    const trees=Math.ceil(treeZone/25), shrubs=Math.ceil(shrubZone/2), flowers=Math.ceil(flowerZone*4);
+    const treeCost=trees*num('treePrice'), shrubCost=shrubs*num('shrubPrice'), flowerCost=flowers*num('flowerPrice');
+    const soilCost=newArea*num('soilPrice'), workCost=newArea*num('workPrice');
+    const totalCost=treeCost+shrubCost+flowerCost+soilCost+workCost;
+    const ratio=free>0?Math.min(100,existing/free*100):0;
+    const money=document.getElementById('budget').value===''?null:num('budget');
+
+    document.getElementById('freeArea').textContent=fmt(free)+' м²';
+    document.getElementById('targetArea').textContent=fmt(target)+' м²';
+    document.getElementById('needArea').textContent=fmt(newArea)+' м²';
+    const status=document.getElementById('status');
+    if(existing>=target){status.className='status ok';status.textContent='По введенным данным существующая площадь озеленения достигает расчетного ориентира 50%. Проверьте качество, расположение и состав существующих насаждений.';}
+    else{status.className='status';status.textContent='До расчетного ориентира не хватает примерно '+fmt(newArea)+' м² озелененной площади.';}
+    document.getElementById('progress').style.width=ratio+'%';
+    document.getElementById('progressText').textContent='Указанная существующая зеленая площадь составляет '+fmt(ratio)+'% свободной площади участка.';
+
+    document.getElementById('trees').textContent=trees+' шт.';
+    document.getElementById('shrubs').textContent=shrubs+' шт.';
+    document.getElementById('flowers').textContent=flowers+' шт.';
+    document.getElementById('lawn').textContent=fmt(lawn)+' м²';
+
+    document.getElementById('treeCalc').textContent=trees+' × '+rub(num('treePrice'));
+    document.getElementById('treeCost').textContent=rub(treeCost);
+    document.getElementById('shrubCalc').textContent=shrubs+' × '+rub(num('shrubPrice'));
+    document.getElementById('shrubCost').textContent=rub(shrubCost);
+    document.getElementById('flowerCalc').textContent=flowers+' × '+rub(num('flowerPrice'));
+    document.getElementById('flowerCost').textContent=rub(flowerCost);
+    document.getElementById('soilCalc').textContent=fmt(newArea)+' м² × '+rub(num('soilPrice'));
+    document.getElementById('soilCost').textContent=rub(soilCost);
+    document.getElementById('workCalc').textContent=fmt(newArea)+' м² × '+rub(num('workPrice'));
+    document.getElementById('workCost').textContent=rub(workCost);
+    document.getElementById('totalCost').textContent=rub(totalCost);
+    const bs=document.getElementById('budgetStatus');
+    if(money===null){bs.textContent='Бюджет не указан. Для сравнения введите бюджет в верхней форме.';bs.className='status';}
+    else if(totalCost<=money){bs.textContent='Предварительная смета укладывается в указанный бюджет. Остаток: '+rub(money-totalCost)+'.';bs.className='status ok';}
+    else{bs.textContent='Предварительная смета превышает указанный бюджет на '+rub(totalCost-money)+'.';bs.className='status';}
+    document.getElementById('results').style.display='block';
+    document.getElementById('results').scrollIntoView({behavior:'smooth'});
+  }
+  function resetForm(){
+    document.getElementById('total').value=12000;
+    document.getElementById('building').value=1800;
+    document.getElementById('sports').value=2200;
+    document.getElementById('existing').value=2500;
+    document.getElementById('region').value='';
+    document.getElementById('students').value=600;
+    document.getElementById('budget').value=500000;
+    document.getElementById('treePrice').value=3500;
+    document.getElementById('shrubPrice').value=650;
+    document.getElementById('flowerPrice').value=180;
+    document.getElementById('soilPrice').value=180;
+    document.getElementById('workPrice').value=120;
+    document.getElementById('results').style.display='none';
+  }
+</script>
+</body>
+</html>
