@@ -1,0 +1,123 @@
+const $=id=>document.getElementById(id),fmt=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n),rub=n=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:0}).format(n);
+function data(){try{return JSON.parse(localStorage.getItem('ecoSchool')||'{}')}catch(e){return {}}}
+function save(v){localStorage.setItem('ecoSchool',JSON.stringify({...data(),...v}))}
+
+document.addEventListener('DOMContentLoaded',()=>{
+let b=$('toggle'),n=$('nav');
+if(b)b.onclick=()=>n.classList.toggle('open');
+let cur=location.pathname.split('/').pop()||'index.html';
+document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('href')===cur)a.classList.add('active')});
+calculator();plants();budget();drawPlan();norms()
+});
+
+function calculator(){
+let f=$('calcForm');if(!f)return;
+let ids=['area','building','sport','green','region','students','budget','soil','light','treePrice','shrubPrice','flowerPrice','prepPrice','workPrice'];
+let old=data();
+ids.forEach(id=>{if(old[id]!==undefined&&$(id))$(id).value=old[id]});
+f.onsubmit=e=>{
+e.preventDefault();
+let d={};
+ids.forEach(id=>{d[id]=$(id).tagName==='SELECT'||id==='region'?$(id).value:Math.max(0,Number($(id).value)||0)});
+if(d.area<=0||d.building+d.sport>d.area){
+alert('Проверьте площади: сумма здания и спортплощадок не может превышать площадь участка.');
+return
+}
+let free=d.area-d.building-d.sport,target=free*.5,need=Math.max(0,target-d.green),trees=Math.ceil(need*.2/25),shrubs=Math.ceil(need*.25/2),flowers=Math.ceil(need*.1*4),lawn=need*.45,water=Math.round(trees*25+shrubs*4+flowers*.5+lawn*4),cost=trees*d.treePrice+shrubs*d.shrubPrice+flowers*d.flowerPrice+need*(d.prepPrice+d.workPrice),r={...d,free,target,need,trees,shrubs,flowers,lawn,water,cost};
+save({...d,result:r});
+$('result').hidden=false;
+$('result').innerHTML=`<div class="metrics"><div class="metric"><span>Свободная площадь</span><strong>${fmt(free)} м²</strong></div><div class="metric"><span>Модельный ориентир</span><strong>${fmt(target)} м²</strong></div><div class="metric"><span>Нужно добавить</span><strong>${fmt(need)} м²</strong></div></div><div class="notice">Это предварительная учебная оценка, а не подтверждение нормативного соответствия.</div><h3>Рекомендуемая структура посадок</h3><p>🌳 Деревья: <b>${trees}</b> · 🌿 Кустарники: <b>${shrubs}</b> · 🌼 Цветы: <b>${flowers}</b> · 🍀 Газон: <b>${fmt(lawn)} м²</b></p><h3>Условная потребность в воде</h3><p><b>${fmt(water)} л за условный поливочный цикл</b>. Коэффициенты ориентировочные, для реального проекта их нужно уточнить по климату, породам, почве и способу полива.</p><h3>Предварительная стоимость: ${rub(cost)}</h3><p>${d.budget?cost<=d.budget?'В пределах бюджета. Остаток: '+rub(d.budget-cost):'Превышение бюджета: '+rub(cost-d.budget):'Бюджет не указан.'}</p><div class="no-print"><button class="btn primary" onclick="window.print()">Сохранить в PDF</button><a class="btn" href="budget.html">Открыть смету</a><a class="btn" href="plan.html">План участка</a></div>`
+}
+};
+
+function plants(){
+let box=$('plants');if(!box)return;
+let d=data();$('regionPlant').value=d.region||'';
+function draw(){
+let r=$('regionPlant').value.toLowerCase(),soil=$('soilPlant').value,light=$('lightPlant').value;
+let cold=/сибир|новосибир|омск|томск|краснояр|иркутск|якут/.test(r);
+let warm=/краснодар|ростов|ставропол|крым|астрахан/.test(r);
+let set=cold?[
+['Сосна обыкновенная','Дерево','Солнце','Низкий после укоренения','Песчаная / супесчаная'],
+['Берёза повислая','Дерево','Солнце / полутень','Умеренный','Суглинистая / влажная'],
+['Спирея японская','Кустарник','Солнце / полутень','Умеренный','Суглинистая'],
+['Тысячелистник','Цветок','Солнце','Низкий','Песчаная / дренированная']
+]:warm?[
+['Клён полевой','Дерево','Солнце / полутень','Умеренный','Суглинистая'],
+['Рябина обыкновенная','Дерево','Солнце / полутень','Умеренный','Суглинистая'],
+['Кизильник блестящий','Кустарник','Солнце / полутень','Умеренный','Песчаная / дренированная'],
+['Лаванда узколистная','Цветок','Солнце','Низкий после укоренения','Песчаная / дренированная']
+]:[
+['Липа мелколистная','Дерево','Солнце / полутень','Умеренный','Суглинистая'],
+['Рябина обыкновенная','Дерево','Солнце / полутень','Умеренный','Суглинистая'],
+['Пузыреплодник калинолистный','Кустарник','Солнце / полутень','Умеренный','Суглинистая'],
+['Котовник Фассена','Цветок','Солнце','Умеренный / низкий','Песчаная / дренированная']
+];
+let filtered=set.filter(p=>(soil==='any'||(soil==='Песчаная'?p[4].includes('Песчаная'):soil==='Глинистая'?p[4].includes('Суглинистая'):p[4].includes('Суглинистая')))&&(light==='any'||(light==='sun'?p[2].includes('Солнце'):p[2].includes('полутень'))));
+if(!filtered.length)filtered=set;
+box.innerHTML=filtered.map(p=>`<article class="card plant"><div class="plantpic">${p[1]==='Дерево'?'🌳':p[1]==='Кустарник'?'🌿':'🌼'}</div><div class="plantbody"><span class="kicker">${p[1]}</span><h3>${p[0]}</h3><p>Освещение: ${p[2]}<br>Полив: ${p[3]}<br>Предпочтительная почва: ${p[4]}</p><span class="tag">${cold?'Набор для холодного климата':warm?'Набор для более теплого климата':'Базовый демонстрационный набор'}</span></div></article>`).join('');
+}
+[$('regionPlant'),$('soilPlant'),$('lightPlant')].forEach(x=>x.onchange=draw);
+draw()
+}
+
+function budget(){
+let b=$('budgetResult');if(!b)return;
+let r=data().result;
+if(!r){b.innerHTML='<div class="notice">Сначала выполните расчет на странице «Калькулятор».</div>';return}
+let rows=[['Деревья',r.trees,r.treePrice,r.trees*r.treePrice],['Кустарники',r.shrubs,r.shrubPrice,r.shrubs*r.shrubPrice],['Цветочные саженцы',r.flowers,r.flowerPrice,r.flowers*r.flowerPrice],['Подготовка почвы',fmt(r.need)+' м²',r.prepPrice,r.need*r.prepPrice],['Посадочные работы',fmt(r.need)+' м²',r.workPrice,r.need*r.workPrice]];
+b.innerHTML=`<p>Регион: <b>${r.region||'не указан'}</b> · Новое озеленение: <b>${fmt(r.need)} м²</b></p><table><tr><th>Статья</th><th>Количество / ставка</th><th>Сумма</th></tr>${rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]} · ${rub(x[2])}</td><td>${rub(x[3])}</td></tr>`).join('')}<tr><th colspan="2">ИТОГО</th><th>${rub(r.cost)}</th></tr></table><h3>Как разумно сократить расходы</h3><ul><li>Сравнить предложения нескольких местных питомников.</li><li>Запросить оптовые цены и стоимость доставки.</li><li>Высаживать проект поэтапно.</li><li>Сохранить здоровые существующие насаждения, если это безопасно.</li><li>Заранее учесть стоимость полива и ухода.</li></ul><button class="btn primary no-print" onclick="window.print()">Сохранить смету в PDF</button>`
+}
+
+function drawPlan(){
+let c=$('sitePlan');if(!c)return;
+let x=c.getContext('2d');
+x.fillStyle='#f1efd9';x.fillRect(0,0,900,520);
+x.fillStyle='#d5d8c4';x.fillRect(35,35,830,450);
+x.fillStyle='#c2c8b7';x.fillRect(340,160,220,145);
+x.fillStyle='#455047';x.font='bold 20px Arial';x.fillText('ШКОЛА',410,238);
+x.fillStyle='#e2c99a';x.fillRect(90,75,180,65);
+x.fillStyle='#57452d';x.font='16px Arial';x.fillText('Спортплощадка',105,114);
+x.fillStyle='#b8c5c7';x.fillRect(70,370,760,55);
+x.fillStyle='#45565a';x.fillText('ДОРОЖКА / ПРОЕЗД',365,403);
+[[115,185],[190,185],[265,185],[630,105],[710,105],[790,185],[790,285],[710,335],[625,335],[270,335],[185,335],[110,285]].forEach((p,i)=>{
+x.beginPath();x.fillStyle=i%3?'#5c945b':'#377b4c';x.arc(p[0],p[1],20,0,Math.PI*2);x.fill();
+x.fillStyle='#fff';x.font='12px Arial';x.fillText('Д',p[0]-4,p[1]+4)
+});
+let r=data().result;
+if(r){
+x.fillStyle='#334a39';x.font='14px Arial';
+x.fillText(`По расчету: ${r.trees} деревьев · ${r.shrubs} кустарников · ${r.flowers} цветов`,50,485);
+$('planInfo').textContent='Последний расчет: '+r.trees+' деревьев, '+r.shrubs+' кустарников, '+r.flowers+' цветочных саженцев. Схема условная, не в масштабе.'
+}
+let savedPoints=data().planPoints||[];
+savedPoints.forEach(p=>{
+x.beginPath();x.fillStyle='#a65f3e';x.arc(p[0],p[1],11,0,Math.PI*2);x.fill();x.strokeStyle='#fff';x.stroke()
+});
+if(!c.dataset.clickReady){
+c.dataset.clickReady='1';c.style.cursor='crosshair';
+c.onclick=e=>{
+let rect=c.getBoundingClientRect(),px=(e.clientX-rect.left)/rect.width*900,py=(e.clientY-rect.top)/rect.height*520;
+if(px<45||px>855||py<45||py>460)return;
+let d=data(),points=d.planPoints||[];
+points.push([Math.round(px),Math.round(py)]);
+save({planPoints:points});drawPlan()
+}
+}
+}
+
+function norms(){
+let b=$('norms');if(!b)return;
+let items=[
+['Документы и план участка','Есть актуальный план с границами, зданиями, площадками и коммуникациями.'],
+['Санитарные требования','Проверены действующие санитарные правила для конкретной школы.'],
+['Безопасность видов','Исключены опасные, ядовитые и травмоопасные виды и части растений.'],
+['Аллергенность','Оценены пыльца, запахи и индивидуальные риски.'],
+['Расстояния и сети','Проверены отступы от зданий, окон, дорожек, площадок и подземных сетей.'],
+['Уход и доступность','Предусмотрены полив, обрезка, уборка и доступ для обслуживания.']
+];
+b.innerHTML=items.map(p=>`<label style="display:flex;gap:10px;padding:13px;border-bottom:1px solid var(--line)"><input type="checkbox" style="width:auto;margin-top:5px"><span><b>${p[0]}</b><br><span class="small">${p[1]}</span></span></label>`).join('');
+b.onchange=()=>{
+$('normCount').textContent=[...b.querySelectorAll('input')].filter(x=>x.checked).length+' из 6 пунктов отмечено'
+}
+}
